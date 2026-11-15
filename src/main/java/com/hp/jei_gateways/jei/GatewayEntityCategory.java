@@ -5,7 +5,6 @@ import com.hp.jei_gateways.JeiGateways;
 import mezz.jei.api.constants.VanillaTypes;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
-import mezz.jei.api.gui.drawable.IDrawableStatic;
 import mezz.jei.api.gui.ingredient.IRecipeSlotDrawable;
 import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.helpers.IGuiHelper;
@@ -36,21 +35,27 @@ public class GatewayEntityCategory implements IRecipeCategory<GatewayEntityRecip
     // 顶部信息框的位置和尺寸（显示珍珠名称）
     private static final int HEADER_BOX_X = 6;               // 信息框X坐标
     private static final int HEADER_BOX_Y = 14;              // 信息框Y坐标
-    private static final int HEADER_BOX_WIDTH = 198;         // 信息框宽度
+    private static final int HEADER_BOX_WIDTH = 188;         // 信息框宽度
     private static final int HEADER_BOX_HEIGHT = 46;         // 信息框高度
 
     // 珍珠物品槽的位置（相对于信息框左上角）
     private static final int HEADER_TEXT_X = 34;             // 珍珠名称文字的X偏移
     private static final int HEADER_NAME_Y = 8;              // 珍珠名称文字的Y偏移
-    private static final int HEADER_TOOLTIP_Y = 22;          // 珍珠额外提示文字的Y偏移
+    private static final int HEADER_TEXT_MAX_WIDTH = HEADER_BOX_WIDTH - HEADER_TEXT_X - 4;
+    private static final int HEADER_LINE_HEIGHT = 9;
+    private static final int HEADER_MAX_LINES = 3;
+    private static final int HEADER_TOOLTIP_GAP = 5;
+    private static final int HEADER_BOTTOM_PADDING = 3;
     private static final int HEADER_SLOT_X = 10;             // 珍珠槽的X偏移
     private static final int HEADER_SLOT_Y = 8;              // 珍珠槽的Y偏移
 
     // 滚动内容区域的位置和尺寸（显示刷怪蛋和波次修饰符）
     private static final int CONTENT_X = 6;                  // 滚动区域X坐标
     private static final int CONTENT_Y = 64;                 // 滚动区域Y坐标
-    private static final int CONTENT_WIDTH = 198;            // 滚动区域宽度
-    private static final int CONTENT_HEIGHT = 138;           // 滚动区域高度
+    private static final int CONTENT_WIDTH = 188;            // 滚动区域宽度
+    private static final int CONTENT_BOTTOM_MARGIN = 6;
+    private static final int MIN_CONTENT_HEIGHT = 50;
+    private static final int MIN_HEIGHT = CONTENT_Y + MIN_CONTENT_HEIGHT + CONTENT_BOTTOM_MARGIN;
 
     // 刷怪蛋网格的起始位置（相对于滚动区域的左上角）
     private static final int EGG_GRID_X = 10;                // 刷怪蛋网格起始X坐标
@@ -62,12 +67,9 @@ public class GatewayEntityCategory implements IRecipeCategory<GatewayEntityRecip
     private static final int SCROLLBAR_EXTRA_WIDTH = 16;      // 滚动条占用的额外宽度
 
     // 绘制的背景和图标
-    private final IDrawableStatic background;
     private final IDrawable icon;
 
     public GatewayEntityCategory(IGuiHelper guiHelper, ItemStack iconStack) {
-        // 创建空白的可绘制背景
-        this.background = guiHelper.createBlankDrawable(WIDTH, HEIGHT);
         // 使用珍珠物品作为类别图标
         this.icon = guiHelper.createDrawableIngredient(VanillaTypes.ITEM_STACK, iconStack);
     }
@@ -84,8 +86,13 @@ public class GatewayEntityCategory implements IRecipeCategory<GatewayEntityRecip
     }
 
     @Override
-    public IDrawable getBackground() {
-        return background;
+    public int getWidth() {
+        return WIDTH;
+    }
+
+    @Override
+    public int getHeight() {
+        return GatewayJeiLayout.fitHeight(HEIGHT, MIN_HEIGHT);
     }
 
     @Override
@@ -137,8 +144,6 @@ public class GatewayEntityCategory implements IRecipeCategory<GatewayEntityRecip
     public void draw(GatewayEntityRecipe recipe, IRecipeSlotsView recipeSlotsView, GuiGraphics guiGraphics, double mouseX, double mouseY) {
         // 绘制固定的顶部信息框
         drawFixedHeader(recipe, guiGraphics, HEADER_BOX_X, HEADER_BOX_Y, HEADER_BOX_WIDTH);
-        // 绘制滚动内容区域的背景面板
-        drawPanel(guiGraphics, CONTENT_X, CONTENT_Y, CONTENT_WIDTH, CONTENT_HEIGHT);
     }
 
     @Override
@@ -148,7 +153,8 @@ public class GatewayEntityCategory implements IRecipeCategory<GatewayEntityRecip
                 .filter(slot -> !"pearl".equals(slot.getSlotName().orElse("")))
                 .toList();
         // 创建滚动widget来管理刷怪蛋的显示和交互
-        GatewayEntityWaveScrollWidget widget = new GatewayEntityWaveScrollWidget(recipe, CONTENT_X, CONTENT_Y, CONTENT_WIDTH, CONTENT_HEIGHT, eggSlots);
+        int contentHeight = getHeight() - CONTENT_Y - CONTENT_BOTTOM_MARGIN;
+        GatewayEntityWaveScrollWidget widget = new GatewayEntityWaveScrollWidget(recipe, CONTENT_X, CONTENT_Y, CONTENT_WIDTH, contentHeight, eggSlots);
         builder.addSlottedWidget(widget, eggSlots);
         builder.addInputHandler(widget);
     }
@@ -167,9 +173,12 @@ public class GatewayEntityCategory implements IRecipeCategory<GatewayEntityRecip
         // 绘制面板背景
         drawPanel(guiGraphics, x, y, width, HEADER_BOX_HEIGHT);
         // 绘制珍珠名称
-        guiGraphics.drawString(font, Component.translatable("jei.jei_gateways.name", recipe.pearl().getHoverName()), x + HEADER_TEXT_X, y + HEADER_NAME_Y, 0xFF1F1F1F, false);
+        int textX = x + HEADER_TEXT_X;
+        int nameLines = JeiTextUtil.drawWrapped(guiGraphics, font, Component.translatable("jei.jei_gateways.name", recipe.pearl().getHoverName()), textX, y + HEADER_NAME_Y, HEADER_TEXT_MAX_WIDTH, HEADER_LINE_HEIGHT, 0xFF1F1F1F, HEADER_MAX_LINES);
         if (recipe.pearlTooltipText() != null) {
-            guiGraphics.drawString(font, recipe.pearlTooltipText(), x + HEADER_TEXT_X, y + HEADER_TOOLTIP_Y, 0xFF4A4A4A, false);
+            int tooltipY = HEADER_NAME_Y + nameLines * HEADER_LINE_HEIGHT + HEADER_TOOLTIP_GAP;
+            int tooltipLines = (HEADER_BOX_HEIGHT - HEADER_BOTTOM_PADDING - tooltipY) / HEADER_LINE_HEIGHT;
+            JeiTextUtil.drawWrapped(guiGraphics, font, recipe.pearlTooltipText(), textX, y + tooltipY, HEADER_TEXT_MAX_WIDTH, HEADER_LINE_HEIGHT, 0xFF4A4A4A, tooltipLines);
         }
     }
 
@@ -214,9 +223,10 @@ public class GatewayEntityCategory implements IRecipeCategory<GatewayEntityRecip
             guiGraphics.drawString(font, Component.translatable("jei.jei_gateways.no_wave_modifiers"), x + 4, lineY, 0xFF666666, false);
             return;
         }
+        int textWidth = width - 8;
         for (Component modifier : recipe.waveModifiers()) {
-            guiGraphics.drawString(font, modifier, x + 4, lineY, 0xFF1F1F1F, false);
-            lineY += 10;  // 每行下移10像素
+            int modifierLines = JeiTextUtil.drawWrapped(guiGraphics, font, modifier, x + 4, lineY, textWidth, 10, 0xFF1F1F1F, Integer.MAX_VALUE);
+            lineY += modifierLines * 10;
         }
     }
 
@@ -227,7 +237,11 @@ public class GatewayEntityCategory implements IRecipeCategory<GatewayEntityRecip
         // 计算刷怪蛋占据的行数
         int rows = (recipe.waveEntities().size() + EGG_GRID_COLUMNS - 1) / EGG_GRID_COLUMNS;
         // 计算修饰符行数（至少1行）
-        int modifierLines = Math.max(1, recipe.waveModifiers().size());
+        Font font = Minecraft.getInstance().font;
+        int textWidth = getContentWidth() - SCROLLBAR_EXTRA_WIDTH - 8;
+        int modifierLines = Math.max(1, recipe.waveModifiers().stream()
+                .mapToInt(modifier -> JeiTextUtil.lineCount(font, modifier, textWidth))
+                .sum());
         // 总高度 = 修饰符起始Y + 修饰符区域高度 + 底部留白
         return getModifierStartY(recipe) + 12 + modifierLines * 10 + 8;
     }

@@ -65,6 +65,7 @@ public class GatewayEntityWaveScrollWidget implements ISlottedRecipeWidget, IJei
 
     @Override
     public void drawWidget(GuiGraphics guiGraphics, double mouseX, double mouseY) {
+        GatewayEntityCategory.drawPanel(guiGraphics, 0, 0, this.area.width(), this.area.height());
         this.scrollbarBackground.draw(guiGraphics, this.scrollArea);
         ImmutableRect2i scrollbarMarkerArea = this.calculateScrollbarMarkerArea();
         this.scrollbarMarker.draw(guiGraphics, scrollbarMarkerArea);
@@ -83,6 +84,9 @@ public class GatewayEntityWaveScrollWidget implements ISlottedRecipeWidget, IJei
 
     @Override
     public void getTooltip(ITooltipBuilder tooltip, double mouseX, double mouseY) {
+        if (!this.contentsArea.contains(mouseX, mouseY)) {
+            return;
+        }
         double adjustedMouseY = mouseY + this.getScrollPixels();
         for (IRecipeSlotDrawable eggSlot : this.eggSlots) {
             if (eggSlot.isMouseOver(mouseX, adjustedMouseY)) {
@@ -94,6 +98,9 @@ public class GatewayEntityWaveScrollWidget implements ISlottedRecipeWidget, IJei
 
     @Override
     public Optional<RecipeSlotUnderMouse> getSlotUnderMouse(double mouseX, double mouseY) {
+        if (!this.contentsArea.contains(mouseX, mouseY)) {
+            return Optional.empty();
+        }
         double adjustedMouseY = mouseY + this.getScrollPixels();
         for (IRecipeSlotDrawable eggSlot : this.eggSlots) {
             if (eggSlot.isMouseOver(mouseX, adjustedMouseY)) {
