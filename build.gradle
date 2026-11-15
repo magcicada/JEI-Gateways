@@ -132,6 +132,7 @@ sourceSets.main.resources { srcDir 'src/generated/resources' }
 
 repositories {
     maven { url = "https://www.cursemaven.com" }
+    maven { url = "https://maven.blamejared.com" }
 }
 
 dependencies {
@@ -149,7 +150,7 @@ dependencies {
     //Apothic Attributes
     implementation fg.deobf("curse.maven:mutil-898963:5634071")
     //jei
-    implementation fg.deobf("curse.maven:mutil-238222:7920915")
+    implementation fg.deobf("mezz.jei:jei-1.20.1-forge:15.74.0.234")
 
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
 

@@ -24,4 +24,9 @@ versionRange = "${minecraft_version_range}"
 ordering = "NONE"
 side = "BOTH"
 
-
+[[dependencies."${mod_id}"]]
+modId = "jei"
+mandatory = true
+versionRange = "[15.74.0.234,)"
+ordering = "AFTER"
+side = "CLIENT"
