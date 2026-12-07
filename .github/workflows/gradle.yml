@@ -16,6 +16,26 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v6
 
+      - name: Checkout HPSlib
+        uses: actions/checkout@v6
+        with:
+          repository: hp3081925122/HPSlib
+          ref: d7f9c1bd47b7789ffe7995871ef29a563df6019b # 1.20.1-forge
+          path: .ci/HPSlib
+          persist-credentials: false
+
+      - name: Configure ForgeGradle plugin resolution
+        run: |
+          cat > "$RUNNER_TEMP/forgegradle.init.gradle" <<'EOF'
+          gradle.beforeSettings { settings ->
+              settings.pluginManagement.resolutionStrategy.eachPlugin {
+                  if (requested.id.id == 'net.minecraftforge.gradle') {
+                      useModule('net.minecraftforge.gradle:ForgeGradle:6.0.54')
+                  }
+              }
+          }
+          EOF
+
       - name: Setup Java
         uses: actions/setup-java@v5
         with:
@@ -26,8 +46,15 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
+      - name: Remove HPSlib local proxy settings
+        run: |
+          sed -i -E '/^[[:space:]]*systemProp\.https?\.proxy(Host|Port)[[:space:]]*=/d' .ci/HPSlib/gradle.properties
+
       - name: Build with Gradle
-        run: ./gradlew build -x test --no-daemon
+        run: |
+          ./gradlew build -x test --no-daemon --info --stacktrace \
+            --init-script "$RUNNER_TEMP/forgegradle.init.gradle" \
+            -PhpslibDir=.ci/HPSlib
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v7
