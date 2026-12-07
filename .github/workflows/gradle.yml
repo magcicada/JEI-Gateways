@@ -16,6 +16,14 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v6
 
+      - name: Checkout HPSlib
+        uses: actions/checkout@v6
+        with:
+          repository: hp3081925122/HPSlib
+          ref: d7f9c1bd47b7789ffe7995871ef29a563df6019b # 1.20.1-forge
+          path: .ci/HPSlib
+          persist-credentials: false
+
       - name: Setup Java
         uses: actions/setup-java@v5
         with:
@@ -27,7 +35,7 @@ jobs:
         run: chmod +x gradlew
 
       - name: Build with Gradle
-        run: ./gradlew build -x test --no-daemon
+        run: ./gradlew build -x test --no-daemon -PhpslibDir=.ci/HPSlib
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v7

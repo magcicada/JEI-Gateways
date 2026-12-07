@@ -14,8 +14,10 @@ plugins {
 
 rootProject.name = 'jei-gateways'
 
-// 关联本地 HPSlib Composite Build，开发期直接复用共用 JEI 适配层。
-includeBuild('../../../../HPSlib/1201-forge-HPSlib') {
+// CI supplies its checkout path. Local builds keep the existing directory layout.
+def hpslibDir = providers.gradleProperty('hpslibDir')
+    .getOrElse('../../../../HPSlib/1201-forge-HPSlib')
+includeBuild(hpslibDir) {
     dependencySubstitution {
         substitute module('org.hp.hpslib:hpslib') using project(':')
     }
