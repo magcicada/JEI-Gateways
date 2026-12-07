@@ -46,9 +46,29 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Remove HPSlib local proxy settings
+      - name: Resolve ForgeGradle dependencies
         run: |
-          sed -i -E '/^[[:space:]]*systemProp\.https?\.proxy(Host|Port)[[:space:]]*=/d' .ci/HPSlib/gradle.properties
+          probe_dir="$(mktemp -d)"
+          touch "$probe_dir/settings.gradle"
+          cat > "$probe_dir/build.gradle" <<'EOF'
+          repositories {
+              maven { url = 'https://maven.minecraftforge.net/' }
+              mavenCentral()
+              gradlePluginPortal()
+          }
+          configurations {
+              forgeGradleProbe
+          }
+          dependencies {
+              forgeGradleProbe 'net.minecraftforge.gradle:ForgeGradle:6.0.54'
+          }
+          tasks.register('resolveForgeGradle') {
+              doLast {
+                  configurations.forgeGradleProbe.files.each { println it.name }
+              }
+          }
+          EOF
+          ./gradlew -p "$probe_dir" resolveForgeGradle --no-daemon --refresh-dependencies --info
 
       - name: Build with Gradle
         run: |

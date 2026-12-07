@@ -8,18 +8,19 @@ import com.hp.jei_gateways.gateway.GatewayLootRecipe;
 import dev.shadowsoffire.gateways.GatewayObjects;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
-import mezz.jei.api.ingredients.ITypedIngredient;
-import mezz.jei.api.registration.IRecipeCategoryRegistration;
-import mezz.jei.api.registration.IRecipeRegistration;
-import mezz.jei.api.registration.IAdvancedRegistration;
 import mezz.jei.api.constants.VanillaTypes;
-import mezz.jei.api.recipe.advanced.ISimpleRecipeManagerPlugin;
-import mezz.jei.api.runtime.IIngredientManager;
-import mezz.jei.api.runtime.IJeiRuntime;
+import mezz.jei.api.ingredients.ITypedIngredient;
 import mezz.jei.api.recipe.IFocus;
 import mezz.jei.api.recipe.RecipeIngredientRole;
+import mezz.jei.api.recipe.advanced.ISimpleRecipeManagerPlugin;
+import mezz.jei.api.registration.IAdvancedRegistration;
+import mezz.jei.api.registration.IRecipeCategoryRegistration;
+import mezz.jei.api.registration.IRecipeRegistration;
+import mezz.jei.api.runtime.IIngredientManager;
+import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
+import org.hp.hpslib.jei.runtime.RuntimeRecipeSync;
 
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -27,11 +28,12 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+// 注册 JEI Gateways 的实体波次与战利品配方类别，并借助 HPSlib 托管运行时补注册。
 @JeiPlugin
 public class JeiGatewaysPlugin implements IModPlugin {
     private static final ResourceLocation UID = ResourceLocation.fromNamespaceAndPath(JeiGateways.MODID, "jei_plugin");
-    private static int registeredRecipeCount = 0;
-    private static IJeiRuntime jeiRuntime;
+    private static final RuntimeRecipeSync<GatewayEntityRecipe> ENTITY_SYNC = new RuntimeRecipeSync<>(GatewayEntityCategory.RECIPE_KEY);
+    private static final RuntimeRecipeSync<GatewayLootRecipe> LOOT_SYNC = new RuntimeRecipeSync<>(GatewayLootCategory.RECIPE_KEY);
 
     @Override
     public ResourceLocation getPluginUid() {
@@ -40,29 +42,34 @@ public class JeiGatewaysPlugin implements IModPlugin {
 
     @Override
     public void registerCategories(IRecipeCategoryRegistration registration) {
-        registration.addRecipeCategories(new GatewayEntityCategory(registration.getJeiHelpers().getGuiHelper(), new ItemStack(GatewayObjects.GATE_PEARL.get())));
-        registration.addRecipeCategories(new GatewayLootCategory(registration.getJeiHelpers().getGuiHelper(), new ItemStack(GatewayObjects.GATE_PEARL.get())));
+        registration.addRecipeCategories(
+                new GatewayEntityCategory(registration.getJeiHelpers().getGuiHelper(), new ItemStack(GatewayObjects.GATE_PEARL.get())),
+                new GatewayLootCategory(registration.getJeiHelpers().getGuiHelper(), new ItemStack(GatewayObjects.GATE_PEARL.get()))
+        );
     }
 
     @Override
     public void registerRecipes(IRecipeRegistration registration) {
-        List<GatewayEntityRecipe> recipes = GatewayEntityCache.getRecipes();
-        registeredRecipeCount = recipes.size();
-        JeiGateways.LOGGER.info("JEI Gateways 注册了 {} 条 Gateway 实体珍珠配方。", registeredRecipeCount);
-        registration.addRecipes(GatewayEntityCategory.TYPE, recipes);
-        registration.addRecipes(GatewayLootCategory.TYPE, GatewayLootCache.getRecipes());
+        List<GatewayEntityRecipe> entityRecipes = GatewayEntityCache.getRecipes();
+        List<GatewayLootRecipe> lootRecipes = GatewayLootCache.getRecipes();
+        JeiGateways.LOGGER.info("JEI Gateways 注册了 {} 条 Gateway 实体珍珠配方。", entityRecipes.size());
+        GatewayEntityCategory.RECIPE_KEY.registerRecipes(registration, entityRecipes);
+        GatewayLootCategory.RECIPE_KEY.registerRecipes(registration, lootRecipes);
+        ENTITY_SYNC.markRegistered(entityRecipes);
+        LOOT_SYNC.markRegistered(lootRecipes);
     }
 
     @Override
     public void registerAdvanced(IAdvancedRegistration registration) {
-        registration.addTypedRecipeManagerPlugin(GatewayEntityCategory.TYPE, new GatewayItemLookupPlugin());
-        registration.addTypedRecipeManagerPlugin(GatewayLootCategory.TYPE, new GatewayLootLookupPlugin());
+        GatewayEntityCategory.RECIPE_KEY.registerLookupPlugin(registration, new GatewayItemLookupPlugin());
+        GatewayLootCategory.RECIPE_KEY.registerLookupPlugin(registration, new GatewayLootLookupPlugin());
     }
 
     @Override
     public void onRuntimeAvailable(IJeiRuntime jeiRuntime) {
-        JeiGatewaysPlugin.jeiRuntime = jeiRuntime;
-        if (registeredRecipeCount > 0) {
+        ENTITY_SYNC.onRuntimeAvailable(jeiRuntime);
+        LOOT_SYNC.onRuntimeAvailable(jeiRuntime);
+        if (ENTITY_SYNC.getRegisteredCount() > 0) {
             return;
         }
 
@@ -71,16 +78,21 @@ public class JeiGatewaysPlugin implements IModPlugin {
         List<GatewayEntityRecipe> recipes = GatewayEntityCache.getRecipes();
         if (!recipes.isEmpty()) {
             JeiGateways.LOGGER.info("JEI Runtime 可用后补充注册了 {} 条 Gateway 实体珍珠配方。", recipes.size());
-            jeiRuntime.getRecipeManager().addRecipes(GatewayEntityCategory.TYPE, recipes);
-            jeiRuntime.getRecipeManager().addRecipes(GatewayLootCategory.TYPE, GatewayLootCache.getRecipes());
-            registeredRecipeCount = recipes.size();
-        }
-        else {
+            ENTITY_SYNC.addRecipesIfEmpty(recipes);
+            LOOT_SYNC.addRecipesIfEmpty(GatewayLootCache.getRecipes());
+        } else {
             JeiGateways.LOGGER.warn("JEI Gateways 未找到可展示的 Gateway 实体珍珠配方。");
         }
     }
 
+    @Override
+    public void onRuntimeUnavailable() {
+        ENTITY_SYNC.onRuntimeUnavailable();
+        LOOT_SYNC.onRuntimeUnavailable();
+    }
+
     public static boolean hasOtherRecipePages(ItemStack stack) {
+        IJeiRuntime jeiRuntime = ENTITY_SYNC.getRuntime().orElse(null);
         if (jeiRuntime == null) {
             return false;
         }
@@ -100,8 +112,8 @@ public class JeiGatewaysPlugin implements IModPlugin {
                 .includeHidden()
                 .get()
                 .map(category -> category.getRecipeType().getUid())
-                .filter(id -> !GatewayEntityCategory.TYPE.getUid().equals(id))
-                .filter(id -> !GatewayLootCategory.TYPE.getUid().equals(id))
+                .filter(id -> !GatewayEntityCategory.RECIPE_KEY.id().equals(id))
+                .filter(id -> !GatewayLootCategory.RECIPE_KEY.id().equals(id))
                 .collect(Collectors.toSet());
         return !categoryIds.isEmpty();
     }

@@ -12,7 +12,7 @@ buildscript {
 plugins {
     id 'eclipse'
     id 'idea'
-    id 'net.minecraftforge.gradle' version '[6.0.16,6.2)'
+    id 'net.minecraftforge.gradle' version '6.0.54'
 }
 
 apply plugin: 'org.spongepowered.mixin'
@@ -150,7 +150,10 @@ dependencies {
     //Apothic Attributes
     implementation fg.deobf("curse.maven:mutil-898963:5634071")
     //jei
-    implementation fg.deobf("mezz.jei:jei-1.20.1-forge:15.74.0.234")
+    compileOnly fg.deobf("mezz.jei:jei-${minecraft_version}-common-api:${jei_version}")
+    compileOnly fg.deobf("mezz.jei:jei-${minecraft_version}-forge-api:${jei_version}")
+    runtimeOnly fg.deobf("mezz.jei:jei-${minecraft_version}-forge:${jei_version}")
+    implementation "org.hp.hpslib:hpslib:${hpslib_version}"
 
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
 
@@ -163,7 +166,8 @@ dependencies {
 tasks.named('processResources', ProcessResources).configure {
     var replaceProperties = [minecraft_version   : minecraft_version, minecraft_version_range: minecraft_version_range,
                              forge_version       : forge_version, forge_version_range: forge_version_range,
-                             loader_version_range: loader_version_range,
+                             loader_version_range: loader_version_range, jei_version_range: jei_version_range,
+                             hpslib_version_range: hpslib_version_range,
                              mod_id              : mod_id, mod_name: mod_name, mod_license: mod_license, mod_version: mod_version,
                              mod_authors         : mod_authors, mod_description: mod_description,]
 
