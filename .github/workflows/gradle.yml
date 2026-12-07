@@ -46,15 +46,29 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Probe Forge Maven
+      - name: Resolve ForgeGradle dependencies
         run: |
-          base=https://maven.minecraftforge.net/net/minecraftforge/gradle/ForgeGradle/6.0.54
-          for ext in pom jar; do
-            curl --silent --show-error --location --max-time 30 \
-              --output /dev/null \
-              --write-out "ForgeGradle .$ext: HTTP %{http_code} %{url_effective}\n" \
-              "$base/ForgeGradle-6.0.54.$ext" || true
-          done
+          probe_dir="$(mktemp -d)"
+          touch "$probe_dir/settings.gradle"
+          cat > "$probe_dir/build.gradle" <<'EOF'
+          repositories {
+              maven { url = 'https://maven.minecraftforge.net/' }
+              mavenCentral()
+              gradlePluginPortal()
+          }
+          configurations {
+              forgeGradleProbe
+          }
+          dependencies {
+              forgeGradleProbe 'net.minecraftforge.gradle:ForgeGradle:6.0.54'
+          }
+          tasks.register('resolveForgeGradle') {
+              doLast {
+                  configurations.forgeGradleProbe.files.each { println it.name }
+              }
+          }
+          EOF
+          ./gradlew -p "$probe_dir" resolveForgeGradle --no-daemon --refresh-dependencies --info
 
       - name: Build with Gradle
         run: |
