@@ -24,6 +24,11 @@ jobs:
           path: .ci/HPSlib
           persist-credentials: false
 
+      - name: Pin HPSlib ForgeGradle version
+        run: |
+          sed -i "s/version '\[6\.0,6\.2)'/version '6.0.54'/" .ci/HPSlib/build.gradle
+          grep -F "id 'net.minecraftforge.gradle' version '6.0.54'" .ci/HPSlib/build.gradle
+
       - name: Setup Java
         uses: actions/setup-java@v5
         with:
