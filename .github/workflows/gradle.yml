@@ -24,10 +24,17 @@ jobs:
           path: .ci/HPSlib
           persist-credentials: false
 
-      - name: Pin HPSlib ForgeGradle version
+      - name: Configure ForgeGradle plugin resolution
         run: |
-          sed -i "s/version '\[6\.0,6\.2)'/version '6.0.54'/" .ci/HPSlib/build.gradle
-          grep -F "id 'net.minecraftforge.gradle' version '6.0.54'" .ci/HPSlib/build.gradle
+          cat > "$RUNNER_TEMP/forgegradle.init.gradle" <<'EOF'
+          gradle.beforeSettings { settings ->
+              settings.pluginManagement.resolutionStrategy.eachPlugin {
+                  if (requested.id.id == 'net.minecraftforge.gradle') {
+                      useModule('net.minecraftforge.gradle:ForgeGradle:6.0.54')
+                  }
+              }
+          }
+          EOF
 
       - name: Setup Java
         uses: actions/setup-java@v5
@@ -40,7 +47,10 @@ jobs:
         run: chmod +x gradlew
 
       - name: Build with Gradle
-        run: ./gradlew build -x test --no-daemon -PhpslibDir=.ci/HPSlib
+        run: |
+          ./gradlew build -x test --no-daemon --info --stacktrace \
+            --init-script "$RUNNER_TEMP/forgegradle.init.gradle" \
+            -PhpslibDir=.ci/HPSlib
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v7
